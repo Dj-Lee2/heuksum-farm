@@ -1,0 +1,25 @@
+// 재배 일지: 계절마다 심은 것, 거둔 것, 흙 네 값의 평균. 기록은 sim.js의 log에 쌓인다
+import { CROPS, SEASONS } from './sim.js'
+import { pts } from './copy.js'
+export const SOIL4 = [['om', '유기물', '#6b3f22', ''], ['nut', '양분', '#3d8530', '9 5'], ['moist', '수분', '#2a72b5', '2 5'], ['bio', '생물', '#b83a70', '14 4 2 4']]
+export const seasonOf = q => ({ year: Math.floor(q / 4) + 1, s: q % 4 }), sum = L => L.reduce((a, b) => a + b, 0)
+const since = q => { const { year, s } = seasonOf(Math.max(0, Math.ceil(q) - 1)); return `${year}년째 ${SEASONS[s]}` }
+// 마지막 점은 지금 흙
+export function series(sim) { const L = sim.log.filter(e => e.soil).map(e => ({ q: e.q + 1, v: e.soil })), now = sim.soilMean(), at = sim.day / 12; if (now) { if (L.length && at <= L.at(-1).q) L.pop(); L.push({ q: at, v: now }) } return L }
+export function crops(log) { const m = {}; for (const e of log) for (const [c, [n, v]] of Object.entries(e.got)) { const a = m[c] ??= [0, 0]; a[0] += n; a[1] += v } return Object.entries(m).filter(([c]) => c !== 'rye').map(([c, [n, v]]) => ({ c, n, avg: Math.round(v / n) })).sort((a, b) => b.avg - a.avg) }
+export const list = (o, ix) => Object.entries(o).map(([c, [n, v]]) => `${CROPS[c].name} ${n}칸${ix && c !== 'rye' ? `(지수 ${Math.round(v / n)})` : ''}`).join(', ')
+// 표로 내려받을 줄. 흙은 계절이 끝난 때의 값이다
+export function rows(log) { const f = (o, i) => Object.entries(o).map(([c, a]) => `${CROPS[c].name} ${i ? c === 'rye' ? '' : Math.round(a[1] / a[0]) : a[0]}`.trim()).join(' / '); return [['해', '계절', '심기(칸)', '거두기(칸)', '수확 지수', '서리 피해(칸)', '유기물', '양분', '수분', '생물'], ...log.map(e => { const { year, s } = seasonOf(e.q); return [year, SEASONS[s], f(e.sow), f(e.got), f(e.got, 1), e.frost || 0, ...(e.soil || ['', '', '', '']).map(v => v === '' ? '' : v.toFixed(1))] })] }
+function chart(L) {
+  const W = 340, H = 190, x0 = 28, x1 = W - 8, y0 = 10, y1 = 158, a = Math.floor(L[0].q / 4) * 4, b = Math.max(L.at(-1).q, L[0].q + 1), X = q => x0 + (q - L[0].q) / (b - L[0].q) * (x1 - x0), Y = v => y1 - v / 100 * (y1 - y0), step = b - L[0].q > 40 ? 16 : b - L[0].q > 16 ? 8 : 4, T = []; for (let q = a; q <= b; q += step) if (q >= L[0].q - 1e-6) T.push(q)
+  return `<svg class="soilc" viewBox="0 0 ${W} ${H}" role="img" aria-label="흙 네 값의 변화">${[0, 50, 100].map(v => `<path class="g" d="M${x0} ${Y(v)}H${x1}"/><text class="y" x="${x0 - 5}" y="${Y(v) + 4}">${v}</text>`).join('')}${T.map(q => `<path class="g" d="M${X(q).toFixed(1)} ${y0}V${y1}"/><text x="${Math.min(W - 18, Math.max(x0 + 8, X(q))).toFixed(1)}" y="${y1 + 18}">${q / 4 + 1}년</text>`).join('')}${SOIL4.map(([, , c, d], i) => `<path d="M${L.map(p => `${X(p.q).toFixed(1)} ${Y(p.v[i]).toFixed(1)}`).join('L')}" stroke="${c}" stroke-dasharray="${d}"/><circle cx="${X(L.at(-1).q).toFixed(1)}" cy="${Y(L.at(-1).v[i]).toFixed(1)}" r="3.500" fill="${c}"/>`).join('')}</svg>`
+}
+export function makeLog(X) { // X: { $, open, sim(), tabs(지금) }
+  return { open() {
+    const sim = X.sim(), log = sim.log, L = series(sim), C = crops(log), years = {}; for (const e of log) (years[seasonOf(e.q).year] ??= []).push(e); const first = L[0]?.v, last = L.at(-1)?.v, top = Math.max(100, ...C.map(c => c.avg))
+    const soil = L.length > 1 ? `${chart(L)}<ul class="soilk">${SOIL4.map(([, n, c, d], i) => { const g = Math.round(last[i]) - Math.round(first[i]); return `<li><svg viewBox="0 0 34 8" aria-hidden="true"><path d="M1 4H33" stroke="${c}" stroke-dasharray="${d}"/></svg><span>${n}</span><b>${Math.round(last[i])}</b><em>${g > 0 ? '+' : ''}${g}</em></li>` }).join('')}</ul>` : pts([['기록', '첫날이 지나면 표시']])
+    const line = e => { const R = []; if (sum(Object.values(e.sow).map(a => a[0]))) R.push(`심기: ${list(e.sow)}`); if (Object.keys(e.got).length) R.push(`거두기: ${list(e.got, 1)}`); if (e.frost) R.push(`서리 피해: ${e.frost}칸`); return [SEASONS[seasonOf(e.q).s], R.join('<br>') || '기록 없음'] }
+    X.open(`<h2>재배 일지</h2>${X.tabs('log')}<h3>흙 변화${L.length > 1 ? `<em class="kind">${since(L[0].q)} 대비 증감</em>` : ''}</h3>${soil}<h3>작물별 수확 지수</h3>${C.length ? `<div class="bars" role="list"><p>거름 없이 이어 지은 밭 = 100</p>${C.map(c => `<div role="listitem" class="on"><span>${CROPS[c.c].name} ${c.n}칸</span><i><u style="width:${(c.avg / top * 100).toFixed(1)}%"></u></i><b>${c.avg}</b></div>`).join('')}</div>` : pts([['기록', '첫 수확 뒤 표시']])}<h3>해마다 기록</h3>${Object.keys(years).length ? Object.entries(years).reverse().map(([y, E], i) => `<details${i ? '' : ' open'}><summary>${y}년째<em class="kind">${[['심기', sum(E.flatMap(e => Object.values(e.sow).map(a => a[0])))], ['거두기', sum(E.flatMap(e => Object.values(e.got).map(a => a[0])))]].map(([k, n]) => `${k} ${n}칸`).join(', ')}</em></summary>${pts(E.map(line))}</details>`).join('') : pts([['기록', '첫 심기 뒤 표시']])}${log.length ? '<button class="btn" data-g="csv">일지 내려받기</button>' : ''}`)
+    X.tabbed(); const f = X.$('#dBody [data-g=csv]'); if (f) f.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows(log).map(r => r.join(',')).join('\r\n') + '\r\n'], { type: 'text/csv' })); a.download = '흙숨농장_재배일지.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000) }
+  } }
+}

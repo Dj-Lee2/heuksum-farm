@@ -1,0 +1,11 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'
+import { src, need } from './src.mjs'
+import { QUEST3, ONION, season, spread, one, pool, many3, plan3, call } from '../public/js/years.js'; import { rng, plots, assign, grow } from '../public/js/trial.js'; import { CITE } from '../public/js/studies.js'
+const SRC = src('sources.json'), near = (a, b, e) => assert.ok(Math.abs(a - b) < e, `${a} ≠ ${b}`)
+test('해마다의 값이 논문에 있다', need(SRC), () => { for (const v of QUEST3[0].E.flatMap(e => e.v)) assert.ok(SRC.conflict.text.includes(`${v} Mg`), v); for (const v of [...Object.values(ONION.y), ...Object.values(ONION.l), ...ONION.b]) assert.ok(SRC.onion.text.includes(v.toFixed(2)), v); for (const q of QUEST3) assert.ok(CITE[q.id]) })
+test('양파는 네 곳 모두 같은 비율로 는다', () => { const q = QUEST3[1]; assert.equal(q.E.length, 4); for (const e of q.E) near(e.v[1] / e.v[0], 52.68 / 45.45, 0.001); assert.equal(spread(q).sd, 0) })
+test('논문에 없는 해는 가상이라고 표시한다', () => { const u = rng(3), q = QUEST3[0]; assert.equal(season(q, 0, u).made, undefined); const s = season(q, 3, u); assert.ok(s.made && /가상/.test(s.n) && s.v[1] > 0) })
+test('모은 구간이 손셈과 같다', () => { const S = [10, 20, 30].map(d => ({ d, ci: null })), z = pool(S); near(z.m, 20, 1e-9); near(z.ci, 4.3027 * 10 / Math.sqrt(3), 1e-3); assert.equal(pool([S[0]]).ci, null); assert.equal(call(5, 6), '?'); assert.equal(call(-7, 6), 'down') })
+test('한 해만 보면 섣부른 결론이 많고, 여러 해를 모으면 준다', () => { const q = QUEST3[0], a = many3(q, 4, 1, 1200), b = many3(q, 4, 6, 1200); if (process.env.LOG) console.log('풋거름', a, many3(q, 4, 3, 1200), b, '양파', many3(QUEST3[1], 4, 1, 1200), many3(QUEST3[1], 4, 4, 1200)); assert.ok(a.up > 20 && a.down > 15, JSON.stringify(a)); assert.ok(b.up + b.down < 15, JSON.stringify(b)) })
+test('한결같은 효과는 여러 곳을 모으면 더 잘 찾는다', () => { const q = QUEST3[1]; assert.ok(many3(q, 4, 4, 1200).up > many3(q, 4, 1, 1200).up + 15) })
+test('반복이 하나여도 여러 해면 구간이 나온다', () => { const d = plan3(1), P = plots(d), u = rng(4), S = [0, 1, 2].map(() => { const A = assign(d, u); return one(grow({ ...d, crop: 'cabbage', T: [['', 100], ['', 130]] }, { dir: 'none' }, P, A, u), A, P, 1) }); assert.equal(S[0].ci, null); assert.ok(pool(S).ci > 0) })

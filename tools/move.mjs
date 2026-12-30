@@ -1,0 +1,22 @@
+// 농장 옮기기: 내보낸 파일과 글자를 다른 주소(빈 저장소)에서 가져온다. node tools/move.mjs <폭x높이> [touch] [주소]
+import { open } from './shot.mjs'; import { writeFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'
+const [w, h] = (process.argv[2] || '390x844').split('x').map(Number), U = process.argv[4] || 'http://127.0.0.1:18830/', o = await open(U, { w, h, touch: process.argv[3] === 'touch' }), tag = 'mv' + w
+let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? '통과' : '실패', n, x) }, T = () => o.ev(`document.querySelector('#dBody').innerText`)
+const fit = async n => { const r = JSON.parse(await o.ev(`(()=>{const d=document.querySelector('#dlg');return JSON.stringify([d.scrollWidth-d.clientWidth,[...d.querySelectorAll('button,dt,dd')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent.slice(0,20))])})()`)); ok('배치 ' + n, r[0] <= 0 && !r[1].length, JSON.stringify(r)) }
+const ready = async () => { for (let i = 0; i < 80; i++) { await o.sleep(500); if (await o.ev(`!!globalThis.heuksum&&document.querySelector('#load').classList.contains('off')&&document.body.classList.contains('titled')`)) break } await o.sleep(1200); await enter() }
+const enter = async () => { await o.tap('#go .btn'); await o.sleep(2600); await o.tap('[data-sp="0"]') }, menu = async () => { await o.tap('#bMenu'); await o.sleep(200); await o.tap('[data-m=move]'); await o.sleep(200) }
+// 창이 길면 단추를 보이는 곳으로 올린 뒤 누른다
+const hit = async s => { await o.ev(`document.querySelector(${JSON.stringify(s)}).scrollIntoView({block:'center'})`); await o.sleep(120); await o.tap(s) }
+try {
+  await enter(); await o.ev(`(()=>{const s=heuksum.sim;s.day=100;s.basket.rice=7;s.compost=33;localStorage['heuksum-lab']='{"rotcab":{"pick":0,"ok":true}}';navigator.clipboard.writeText=async t=>{globalThis._t=t};const u=URL.createObjectURL;URL.createObjectURL=b=>{b.text().then(t=>{globalThis._f=t});return u.call(URL,b)}})()`)
+  await menu(); ok('담을 내용 표시', /3년째 봄/.test(await T()) && /연구 1개/.test(await T())); await fit('농장 옮기기'); await o.shot(tag + '-1open')
+  await hit('[data-v=copy]'); await o.sleep(500); const text = await o.ev('globalThis._t'); ok('글자 복사', /^HS1\./.test(text), text?.length); await hit('[data-v=file]'); await o.sleep(500); const file = await o.ev('globalThis._f'); ok('파일 저장', JSON.parse(file).app === 'heuksum', file.length)
+  await o.ev(`document.querySelector('#mvTxt').value='아무 글자'`); await hit('[data-v=text]'); await o.sleep(300); ok('엉뚱한 글자는 까닭을 보인다', /가져오기 불가: 흙숨 농장 파일 아님/.test(await T())); await fit('거절'); await o.shot(tag + '-2bad')
+  await o.ev(`localStorage.clear();localStorage['heuksum-guide']='1';heuksum.sim.day=0;heuksum.sim.basket.rice=0;heuksum.sim.compost=8`) // 다른 주소처럼 빈 곳
+  await o.ev(`document.querySelector('#mvTxt').value=${JSON.stringify(text)}`); await hit('[data-v=text]'); await o.sleep(400); ok('바꾸기 전 확인', /농장 가져오기/.test(await T()) && /3년째 봄/.test(await T())); await fit('확인'); await o.shot(tag + '-3ask')
+  await o.tap('[data-v=ok]'); await ready(); const S = () => o.ev(`JSON.stringify([heuksum.sim.day,heuksum.sim.basket.rice,Math.floor(heuksum.sim.compost),document.querySelector('#lN').textContent])`); let r = await S(); ok('글자로 가져온 농장과 연구 기록', r === '[100,7,33,"1/12"]', r)
+  await menu(); ok('이전 농장 보관', /이전 농장/.test(await T()) && /1년째 봄/.test(await T())); await hit('[data-v=prev]'); await o.sleep(300); await o.tap('[data-v=ok]'); await ready(); r = await S(); ok('이전 농장 되돌리기', r.startsWith('[0,0,8'), r)
+  const p = tmpdir() + '/isle-move.json'; await writeFile(p, file); await menu(); const { result: { root } } = await o.c('DOM.getDocument'), { result: { nodeId } } = await o.c('DOM.querySelector', { nodeId: root.nodeId, selector: '#mvFile' }); await o.c('DOM.setFileInputFiles', { files: [p], nodeId }); await o.sleep(600); await o.tap('[data-v=ok]'); await ready(); r = await S(); ok('파일로 가져온 농장', r === '[100,7,33,"1/12"]', r)
+  await o.tap('#bMenu'); await o.sleep(200); await hit('[data-m=new]'); await o.sleep(200); await fit('새 농장'); await o.shot(tag + '-4new'); await o.tap('[data-m=yes]'); await o.sleep(500); ok('새 농장', await o.ev('heuksum.sim.day') < 2); await menu(); ok('새 농장 뒤에도 이전 농장이 남는다', /3년째 봄/.test(await T()))
+} catch (e) { bad++; console.log('실패', e.message); await o.shot(tag + '-err') }
+ok('콘솔 오류 없음', !o.err.length, o.err.join('|').slice(0, 500)); console.log(tag, bad ? `실패 ${bad}` : '모두 통과'); o.close(); process.exit(bad ? 1 : 0)

@@ -1,0 +1,8 @@
+// 가꾼 농장의 사계절을 찍는다. node tools/seasons.mjs [폭x높이] [touch]
+import { open } from './shot.mjs'
+const [w, h] = (process.argv[2] || '1280x800').split('x').map(Number), o = await open(process.env.URL || 'http://127.0.0.1:18830/', { w, h, touch: process.argv[3] === 'touch' }), n = `s${w}`
+await o.tap('#go .btn'); await o.tap('[data-sp="0"]')
+await o.ev(`(()=>{const s=heuksum.sim;for(let j=8;j<18;j++)for(let i=5;i<19;i++){const k=j*24+i;if(i===12&&j<14)s.act('clear',k),s.act('channel',k);else if(j===13||(i===8&&j>13)||(i===16&&j>9))s.act('flower',k);else s.act('till',k)}for(const t of s.t)if(t&&t.k==='bed'){t.om=52;t.nut=55;t.bio=52;t.moist=60}heuksum.world.refresh(1)})()`)
+const step = d => o.ev(`(()=>{const s=heuksum.sim;for(let d=0;d<${d};d++){s.t.forEach((t,k)=>{if(!t||t.k!=='bed')return;const i=k%24,j=Math.floor(k/24),se=s.season;s.compost=20;s.straw=20;if(t.crop){if(s.day%12>8||t.crop.s==='rye')s.act('harvest',k)}if(!t.crop){const c=i>12&&i<16&&j<13?'rice':j<13?(i%5<2?'bean':'cabbage'):(i+j)%4<2?'bean':'cabbage';s.act('sow',k,se===3||(se===2&&j%2)?'rye':se===2?'cabbage':c)}if(t.nut<35)s.act('compost',k)});s.tick()}s.rain=0;heuksum.events();heuksum.hud();document.querySelector('#found').hidden=true;heuksum.world.dirty=1})()`)
+for (const [d, name] of [[9, 'spring'], [12, 'summer'], [6, 'autumn'], [13, 'winter'], [11, 'spring2']]) { await step(d); await o.sleep(9000); await o.ev(`document.querySelector('#toast').classList.remove('on')`); await o.sleep(400); await o.shot(n + '-' + name) }
+console.log(await o.ev(`JSON.stringify({d:heuksum.sim.day,f:heuksum.sim.found,b:heuksum.sim.basket,i:heuksum.world.r.info.render,life:heuksum.sim.life|0})`), o.err); o.close(); process.exit(0)

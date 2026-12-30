@@ -1,0 +1,9 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'
+import { pts, kv } from '../public/js/copy.js'; import { TRIALS, READS, METHODS } from '../public/js/studies.js'; import { QUEST } from '../public/js/trial.js'; import { QUEST2 } from '../public/js/split.js'; import { QUEST3 } from '../public/js/years.js'; import { CODEX } from '../public/js/sim.js'
+const dir = new URL('../public/js/', import.meta.url), END = /(니다|습니까|어요|아요|예요|에요|세요|해요|돼요|까요|네요|군요|지요|한다|된다|는다)(?=[.?!'"`<\s)]|$)/
+// 주석과 연구 원문 인용을 뺀 화면 글
+const shown = t => t.split('\n').map(l => l.replace(/quote2?: '(?:[^'\\]|\\.)*'/g, '').replace(/(^|\s)\/\/.*$/, '').replace(/\/\*.*?\*\//g, ''))
+test('화면 글에 문장체가 없다', () => { const bad = []; for (const f of [...readdirSync(dir).filter(f => f.endsWith('.js')).map(f => ['js/' + f, readFileSync(new URL(f, dir), 'utf8')]), ['index.html', readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')]]) shown(f[1]).forEach((l, i) => { const m = l.match(END); if (m) bad.push(`${f[0]}:${i + 1} ${l.slice(Math.max(0, m.index - 24), m.index + 6)}`) }); assert.deepEqual(bad, []) })
+test('제목은 짧은 명사형, 내용은 핵심어와 짧은 글', () => { const Q = [...TRIALS, ...READS, ...METHODS, ...QUEST, ...QUEST2, ...QUEST3]; for (const q of Q) { assert.ok(q.name.length <= 20 && !/[.?,]|까$|면$|다$/.test(q.name), q.name); for (const L of [q.out, q.where, q.note]) for (const [k, v] of L || []) { assert.ok(k.length <= 12 && v.length <= 44, `${k}: ${v}`); assert.ok(!/\.$/.test(v), v) } } for (const c of CODEX) assert.ok(Array.isArray(c.text)) })
+test('모든 연구에 핵심어 설명이 있다', () => { for (const q of [...TRIALS, ...READS, ...METHODS, ...QUEST2, ...QUEST3]) assert.ok(q.out?.length, q.id) })
+test('틀', () => { assert.equal(kv('건조: 짚 필요'), '<b>건조</b> 짚 필요'); assert.equal(kv('없음'), '없음'); assert.ok(pts([['가', '나']]).includes('<dt>가</dt><dd>나</dd>')) })

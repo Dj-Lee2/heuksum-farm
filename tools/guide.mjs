@@ -1,0 +1,18 @@
+// 처음 안내를 진짜 입력으로 끝까지. node tools/guide.mjs <폭x높이> [touch] [주소]
+import { open } from './shot.mjs'
+const [w, h] = (process.argv[2] || '1280x800').split('x').map(Number), touch = process.argv[3] === 'touch', o = await open(process.argv[4] || 'http://127.0.0.1:18830/', { w, h, touch, guide: true }), tag = 'g' + w
+let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? '통과' : '실패', n, x) }
+const wait = async (e, s = 40) => { for (let i = 0; i < s * 4; i++) { if (await o.ev(e)) return true; await o.sleep(250) } return false }
+const step = n => wait(`document.querySelector('#guide span')?.textContent==='${n}/6'&&!document.querySelector('#guide').hidden`)
+// 안내 상자가 다른 판과 겹치지 않는지
+const clear = n => o.ev(`(()=>{const v=s=>{const e=document.querySelector(s);if(!e||e.hidden||!e.getClientRects().length)return null;return e.getBoundingClientRect()},g=v('#guide'),hit=(a,b)=>a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1;return JSON.stringify({over:['#card','#harv','#found','#tray','#dock','#note','#top .season'].filter(s=>{const r=v(s);return r&&hit(g,r)}),in:g.left>=0&&g.right<=innerWidth&&g.bottom<=innerHeight,h:Math.round(g.height)})})()`).then(v => { const r = JSON.parse(v); ok('겹침 없음 ' + n, !r.over.length && r.in, v) })
+const beds = f => o.ev(`JSON.stringify(heuksum.sim.t.map((t,k)=>t&&t.k==='bed'&&(${f})?heuksum.world.screen(k):0).filter(Boolean).slice(0,4))`).then(JSON.parse)
+const drag = async L => { await o.down(...L[0]); await o.sleep(200); for (const p of L) { await o.move(...p); await o.sleep(90) } await o.up(...L[L.length - 1]); await o.sleep(300) }
+const hot = () => o.ev(`document.querySelector('.hot')?.textContent.trim()||document.querySelector('.hot')?.dataset.sp||''`)
+try {
+  await o.tap('#go .btn'); ok('저절로 시작한다', await step(1)); await o.sleep(3500); await clear('1'); await o.shot(tag + '-1')
+  await o.tapXY(...(await beds('1'))[1]); ok('흙을 보면 2번', await step(2)); await o.sleep(400); await clear('카드와 함께'); await o.shot(tag + '-2'); ok('돌보기를 짚는다', /돌보기/.test(await hot()), await hot()); await o.tap('[data-g=care]'); await o.sleep(500); await clear('돌보기'); await drag(await beds('1')); ok('퇴비를 주면 3번', await step(3)); await o.tap('[data-g=sow]'); await o.sleep(500); await clear('심기'); await o.shot(tag + '-3'); if (/콩/.test(await hot())) await o.tap('[data-t=bean]'); await drag(await beds('t.fed')); ok('심으면 4번', await step(4)); ok('빠르게를 짚는다', (await hot()) === '5', await hot())
+  await o.tap('[data-sp="5"]'); await o.sleep(3000); await o.shot(tag + '-4'); ok('자라는 동안 말이 바뀐다', await o.ev(`/재배 중/.test(document.querySelector('#guide').textContent)`)); ok('다 자라면 5번', await wait(`document.querySelector('#guide span')?.textContent==='5/6'`, 90)); await o.tap('[data-sp="0"]'); await o.tap('[data-g=harvest]'); await o.sleep(500); await drag(await beds('t.crop&&t.crop.g>=1')); ok('거두면 6번', await step(6)); await o.sleep(300); await clear('수확 카드와 함께'); await o.shot(tag + '-5'); await o.tap('#bExp'); ok('시험 설계를 열면 끝난다', await wait(`document.querySelector('#guide').hidden&&!document.querySelector('.hot')&&localStorage['heuksum-guide']==='1'`)); await o.tap('#dBody .x'); await o.sleep(300)
+  await o.tap('#bMenu'); await o.sleep(300); await o.tap('[data-m=guide]'); ok('메뉴에서 다시 연다', await step(1)); await o.tap('#guide button'); await o.sleep(300); ok('그만 볼 수 있다', await o.ev(`document.querySelector('#guide').hidden`))
+} catch (e) { bad++; console.log('실패', e.message); await o.shot(tag + '-err') }
+ok('콘솔 오류 없음', !o.err.length, o.err.join('|').slice(0, 900)); console.log(tag, bad ? `실패 ${bad}` : '모두 통과'); o.close(); process.exit(bad ? 1 : 0)

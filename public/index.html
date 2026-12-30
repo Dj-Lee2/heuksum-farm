@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#fff9ea">
+<meta name="description" content="유기농 재배와 포장시험 가상농장">
+<title>흙숨 농장</title>
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="fonts/Pretendard-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Jua.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="titled">
+<canvas id="gl" aria-label="농장 화면"></canvas>
+<header id="top">
+  <button id="bSeason" class="season"><span id="sIcon"></span><span><b id="sName">1년째 봄</b><i class="track"><i id="sBar"></i></i></span><b id="sN" hidden></b></button>
+  <div class="speed" role="group" aria-label="시간 빠르기"><button data-sp="0" aria-label="멈춤"></button><button data-sp="1" aria-label="보통"></button><button data-sp="5" aria-label="빠르게"></button></div>
+  <button id="undo" aria-label="되돌리기" aria-keyshortcuts="Control+Z" disabled><span></span><em>되돌리기</em></button>
+  <div class="life" title="밭 흙에 사는 생물의 평균"><i id="lIcon"></i><span>흙의 숨</span><b id="life">0</b></div>
+  <span class="gap"></span>
+  <div class="tools2"><button id="bSoil" aria-pressed="false"><span></span><em>흙 보기</em></button><button id="bLab"><span></span><em>연구</em><b id="lN">0/12</b></button><button id="bExp" ><span></span><em>시험 설계</em></button><button id="bCodex"><span></span><em>도감</em><b id="cN">0/5</b></button><button id="bMenu" ><span></span><em>메뉴</em></button></div>
+</header>
+<section id="card" class="panel" hidden aria-label="이 자리의 흙"></section>
+<div id="found" class="panel" role="status" hidden></div>
+<div id="toast" role="status"></div>
+<footer id="bottom">
+  <div id="guide" class="panel" role="status" hidden></div>
+  <div id="ramp" class="panel" hidden role="group" aria-label="볼 값"></div>
+  <div id="tray" hidden role="group" aria-label="고르기"></div>
+  <nav id="dock" aria-label="할 일"></nav>
+</footer>
+<section id="harv" class="panel" hidden aria-label="수확 결과"></section>
+<div id="signs"></div>
+<section id="labp" class="panel" hidden aria-label="시험 진행"></section>
+<dialog id="dlg"><div id="dBody"></div></dialog>
+<div id="title"><h1 data-t="흙숨 농장">흙숨 농장</h1><p>유기농 재배와 포장시험 가상농장</p><div id="go"></div></div>
+<div id="load">농장 준비 중</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

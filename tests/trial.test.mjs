@@ -1,0 +1,21 @@
+import test from 'node:test'; import assert from 'node:assert/strict'
+import { QUEST, plots, assign, anova, letters, pF, t975, rng, run, many, maxReps, check, goodWay, N } from '../public/js/trial.js'
+import { TRIALS } from '../public/js/studies.js'; import { G, MASK, idx } from '../public/js/land.js'
+const near = (a, b, e, m) => assert.ok(Math.abs(a - b) < e, `${m || ''} ${a} ≠ ${b}`)
+const D = (o = {}) => { const q = QUEST.find(x => x.id === (o.id || 'rotcab')); return { T: q.T, crop: q.crop, nt: q.T.length, reps: 3, size: 20, plan: 'rcbd', way: 'row', trim: 1, ...o } }
+const flat = { dir: 'none', sign: 1 }, tilt = { dir: 'y', sign: 1 }
+test('분포값이 통계표와 같다', () => { near(pF(7.709, 1, 4), 0.05, 1e-4); near(pF(4.103, 2, 10), 0.05, 1e-4); near(pF(3.098, 3, 20), 0.05, 1e-4); near(pF(10.04, 1, 10), 0.01, 1e-4); near(t975(4), 2.776, 1e-3); near(t975(10), 2.228, 1e-3); near(t975(1), 12.706, 1e-2) })
+test('분산분석을 손으로 푼 값과 맞춘다', () => { // 처리 2, 블록 3: 가 10 12 14 / 나 13 14 18
+  const y = [10, 13, 12, 14, 14, 18], A = [0, 1, 0, 1, 0, 1], B = [0, 0, 1, 1, 2, 2], r = anova(y, A, B, 2, 3, true); near(r.ST, 13.5, 1e-9); near(r.SB, 21, 1e-9); near(r.SE, 1, 1e-9); near(r.F, 27, 1e-9); near(r.p, 0.0351, 1e-3); const c = anova(y, A, B, 2, 3, false); near(c.SE, 22, 1e-9); assert.equal(c.de, 4); assert.ok(c.p > 0.05) })
+test('최소유의차 글자', () => { assert.deepEqual(letters([10, 20, 19, 12], 3), ['b', 'a', 'a', 'b']); assert.deepEqual(letters([10, 12, 14], 3), ['b', 'ab', 'a']) })
+test('시험구가 겹치지 않고 밭을 벗어나지 않는다', () => { for (const size of [10, 20, 40]) for (const nt of [2, 3, 4]) for (const way of ['row', 'col']) for (let reps = 1; reps <= maxReps(size); reps++) { const P = plots({ nt, reps, size, way }), S = new Set(P.flatMap(p => p.cells.map(c => c.join()))); assert.equal(P.length, nt * reps); assert.equal(S.size, nt * reps * size / 10); for (const p of P) for (const [x, y] of p.cells) { assert.ok(x >= 0 && y >= 0 && x < N && y < N); assert.equal(MASK[idx(6 + x, 9 + y)], 1) } } })
+test('난괴법은 블록마다 모든 처리가 한 번씩', () => { const a = assign({ nt: 4, reps: 5, plan: 'rcbd' }, rng(3)); for (let b = 0; b < 5; b++) assert.deepEqual(a.slice(b * 4, b * 4 + 4).sort(), [0, 1, 2, 3]); for (const plan of ['crd', 'group']) { const c = assign({ nt: 3, reps: 4, plan }, rng(3)); for (const k of [0, 1, 2]) assert.equal(c.filter(v => v === k).length, 4) } })
+test('참값이 연구 자료의 막대와 같다', () => { for (const q of QUEST) if (!q.blank && !q.lit) { const V = TRIALS.find(t => t.id === q.id).bars.map(b => b[1]); for (const [n, v] of q.T) assert.ok(V.includes(v), q.id + ' ' + n) } })
+const rate = (o, f, n = 1500) => many(D(o), f, n).rate
+test('없는 차이를 있다고 하는 비율은 5% 안팎', () => { near(rate({ id: 'blank' }, tilt), 5, 2); near(rate({ id: 'blank', plan: 'crd' }, flat), 5, 2) })
+test('기운 밭에 모아 심으면 없는 차이를 자주 있다고 한다', () => assert.ok(rate({ id: 'blank', plan: 'group', reps: 6 }, tilt) > 40))
+test('블록 방향이 맞아야 차이를 잘 찾는다', () => { const good = rate({ reps: 4 }, tilt), bad = rate({ reps: 4, way: 'col' }, tilt), crd = rate({ reps: 4, plan: 'crd' }, tilt); assert.equal(goodWay(tilt), 'row'); assert.ok(good > bad + 5 && good > crd + 5, [good, bad, crd].join()) })
+test('반복을 늘리면 잘 찾고, 같은 넓이면 큰 시험구보다 많은 반복이 낫다', () => { const r = [2, 3, 6].map(reps => rate({ reps }, flat)); assert.ok(r[0] < r[1] && r[1] < r[2], r.join()); assert.ok(rate({ reps: 6, size: 20 }, flat) > rate({ reps: 3, size: 40 }, flat) + 10) })
+test('반복이 하나면 판정하지 않는다', () => { const x = run(D({ reps: 1 }), flat, rng(1)); assert.equal(x.R.p, null); assert.equal(check(D({ reps: 1 }), flat)[0][1], false) })
+test('가장자리를 넣으면 벼 수량만 8% 부푼다', () => { const m = trim => many(D({ id: 'awd', trim }), flat, 1), a = run(D({ id: 'awd', trim: 0 }), flat, rng(5)).R.mean, b = run(D({ id: 'awd' }), flat, rng(5)).R.mean; near(a / b, 1.08, 1e-9); assert.ok(m(1)) })
+if (process.env.LOG) for (const [n, o, f] of [['난괴 3', {}, tilt], ['난괴 6', { reps: 6 }, tilt], ['난괴 4 방향틀림', { reps: 4, way: 'col' }, tilt], ['임의 4', { reps: 4, plan: 'crd' }, tilt], ['물떼기 6', { id: 'awd', reps: 6 }, tilt], ['퇴비 3', { id: 'compost' }, tilt], ['고추 6', { id: 'ricepep', reps: 6 }, tilt], ['마늘 6', { id: 'garlic', reps: 6 }, tilt], ['빈시험 모아', { id: 'blank', plan: 'group' }, tilt], ['빈시험 모아 방향틀림', { id: 'blank', plan: 'group', way: 'col' }, tilt]]) console.log(n, rate(o, f).toFixed(0))
