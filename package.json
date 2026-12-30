@@ -1,1 +1,1 @@
-{ "name": "organic-isle", "private": true, "type": "module", "scripts": { "start": "node server.mjs", "test": "node --test" } }
+{ "name": "organic-isle", "private": true, "license": "MIT", "type": "module", "scripts": { "start": "node server.mjs", "test": "node --test" } }

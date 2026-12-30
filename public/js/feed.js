@@ -4,10 +4,10 @@ import { BOOKS, page } from './lit.js'
 import { CROPS } from './sim.js'
 import { pts } from './copy.js'
 export const NAME = ['질소', '인산', '칼리']
-// 농촌진흥청 농사로. 벼·감자 값은 흙토람 표준사용량 처방(2026-12-30 조회)과도 같다
+// 농촌진흥청 농사로. 벼·감자·마늘 값은 흙토람 표준사용량 처방(2026-12-30 조회)과도 같다
 export const WEB = { std: ['농사로, 작물별 비료 표준사용량', 'https://www.nongsaro.go.kr/portal/viewer/result/cms_contents/crop/viewer/25116.hwp.view.xhtml'], rice: ['농사로, 벼 기계이앙재배', 'https://www.nongsaro.go.kr/portal/ps/psb/psbl/workScheduleDtl.ps?cntntsNo=30697&menuId=PS00087'], direct: ['농사로, 벼 직파재배', 'https://www.nongsaro.go.kr/portal/ps/psb/psbl/workScheduleDtl.ps?cntntsNo=30698&menuId=PS00087'] }
 // 표준시비량(질소, 인산, 칼리 kg/10a)
-export const NEED = { rice: [[9, 4.5, 5.7], '벼 표준사용량', 'std'], bean: [[3, 3, 3.4], '콩과작물 표준시비량', 21, 146], cabbage: [[32, 7.8, 19.8], '배추 표준시비량', 11, 29], potato: [[13.7, 3.3, 11.4], '감자(고랭지) 표준사용량', 'std'], pepper: [[19, 11.2, 14.9], '노지 고추 시비량', 21, 112], garlic: [[24.6, 15.3, 20.8], '난지형 마늘 시비량', 18, 18] }
+export const NEED = { rice: [[9, 4.5, 5.7], '벼 표준사용량', 'std'], bean: [[3, 3, 3.4], '콩과작물 표준시비량', 21, 146], cabbage: [[32, 7.8, 19.8], '배추 표준시비량', 11, 29], potato: [[13.7, 3.3, 11.4], '감자(고랭지) 표준사용량', 'std'], pepper: [[19, 11.2, 14.9], '노지 고추 시비량', 21, 112], garlic: [[25, 7.7, 12.8], '마늘 표준사용량', 'std'] }
 // 퇴비: 현물 성분 함량(%)과 화학비료 대비 비료효율(%)
 export const COMPOST = { shop: ['시판퇴비', [1.45, 1.57, 1.19], [65, 80, 90]], cow: ['우분퇴비', [0.58, 0.84, 1.38], [27, 80, 90]], pig: ['돈분퇴비', [0.99, 1.56, 1.14], [65, 80, 90]], hen: ['계분퇴비', [1.17, 2.51, 1.42], [65, 80, 90]] }
 // 풋거름: 건물 200·400·600kg/10a일 때의 양분(kg/10a)
