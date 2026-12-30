@@ -8,11 +8,13 @@
 
 🌾 작물 7종 · 🔬 연구 시험 12가지 · 📚 문헌 25권 · 💸 무료 · 🙈 가입 없음
 
+**[▶ 게임 열기](https://game2.orfa.shop)**
+
 </div>
 
 > ℹ️ 학습용 게임입니다. 흙 상태 숫자와 자라는 속도는 게임 설정값이며 실제 재배 기준이 아닙니다.
 
-![평지에 펼쳐진 흙숨 농장 첫 화면](docs/images/home.webp)
+![카툰 화면으로 그린 흙숨 농장](docs/images/home.webp)
 
 ## 📌 목차
 
@@ -31,6 +33,7 @@
 
 | 구분 | 내용 |
 |---|---|
+| 이동 | 땅 누르기, 조이스틱, 방향키로 농부를 움직여 들판 걷기 |
 | 농사 | 벼·콩·배추·감자·고추·마늘·호밀을 사계절에 맞춰 심고 거두기, 돌려짓기·풋거름·짚 덮기·논 물떼기 |
 | 흙 | 유기물·양분·수분·생물을 색으로 보기, 흙 생물 도감 5종 |
 | 연구 시험 | 연구 12가지를 읽고 결과를 예상한 뒤 시험 밭에서 확인 |
@@ -39,7 +42,7 @@
 | 거름 계산 | 퇴비·풋거름의 질소·인산·칼리를 표준시비량과 비교 |
 | 기록 | 계절 할 일, 재배 일지와 흙 변화 그래프, 되돌리기, 파일·글자로 농장 옮기기 |
 
-![여름 밭, 배추 재배력, 모의시험 결과, 거름 계산 화면](docs/images/phone.webp)
+![폰 화면: 이동, 도착 표시, 밭 만들기, 심기](docs/images/phone.webp)
 
 ![가을 들판](docs/images/autumn.webp)
 
@@ -80,6 +83,7 @@ CHROME=/path/to/chrome node tools/play.mjs 390x844 touch
 |---|---|
 | `public/js/sim.js` | 흙·작물·계절 계산 |
 | `public/js/world.js`, `land.js`, `models.js`, `light.js`, `fx.js` | 3D 들판 |
+| `public/js/toon.js`, `walk.js` | 카툰 명암과 외곽선, 걷기와 길찾기 |
 | `public/js/studies.js`, `lab.js` | 연구 자료와 연구 시험 |
 | `public/js/trial.js`, `split.js`, `years.js`, `design.js` | 시험 설계와 통계 |
 | `public/js/lit.js`, `book.js` | 문헌 요약, 재배 기술, 병해충 진단 |

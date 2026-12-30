@@ -17,7 +17,7 @@ const $ = s => document.querySelector(s), KEY = 'heuksum-1', DAY = 5
 const ls = { get: k => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem(k, v); return 1 } catch { return 0 } }, del: k => { try { localStorage.removeItem(k) } catch { } } }
 let guide, book, todo, diary, feed, move, lab, exp, sim, world, speed = 1, clock = 0, tool = 'look', group = 'look', crop = 'bean', pickK = -1, soilKey = 'om', sound = ls.get('heuksum-snd') !== '0', saveBad = 0
 const last = { land: 'till', sow: 'bean', care: 'compost' }
-const GROUPS = [['look', '살피기'], ['land', '땅'], ['sow', '심기'], ['care', '돌보기'], ['harvest', '거두기']]
+const GROUPS = [['look', '이동'], ['land', '만들기'], ['sow', '심기'], ['care', '돌보기'], ['harvest', '거두기']]
 const TRAY = { land: [['till', '밭'], ['channel', '물길'], ['flower', '꽃띠'], ['clear', '지우기']], sow: Object.entries(CROPS).map(([k, c]) => [k, c.name]), care: [['compost', '퇴비'], ['mulch', '짚 덮기'], ['drain', '물떼기']] }
 const SOIL = [['om', '유기물', ['#d9b98c', '#6b3f22']], ['nut', '양분', ['#e8dcc0', '#4f9a3f']], ['moist', '수분', ['#e7d3a8', '#2f7fc4']], ['bio', '생물', ['#dccdb8', '#c2457c']]]
 
@@ -30,7 +30,7 @@ const LIGHTS = [['auto', '자동'], ['0', '아침'], ['1', '한낮'], ['2', '해
 const pickOne = (t, k, L, v) => `<h3>${t}</h3><div class="seg" role="group" aria-label="${t}">${L.map(([a, n]) => `<button data-m="${k}:${a}" aria-pressed="${a === v}">${n}</button>`).join('')}</div>`
 
 /* ---------- 화면 틀 ---------- */
-$('#dock').innerHTML = GROUPS.map(([k, n], i) => `<button data-g="${k}" aria-pressed="false" aria-keyshortcuts="${i + 1}">${I[k]}<span>${n}</span></button>`).join('')
+$('#dock').innerHTML = GROUPS.map(([k, n], i) => `<button data-g="${k}" aria-pressed="false" aria-keyshortcuts="${i + 1}">${I[k === 'look' ? 'walk' : k]}<span>${n}</span></button>`).join('')
 $('#ramp').innerHTML = SOIL.map(([k, n, c]) => `<button data-r="${k}"><i style="background:linear-gradient(90deg,${c})"></i>${n}</button>`).join('')
 document.querySelectorAll('[data-sp]').forEach(b => { b.innerHTML = I['p' + b.dataset.sp] })
 $('#bSoil span').innerHTML = I.soil; $('#bCodex span').innerHTML = I.codex; $('#bLab span').innerHTML = I.lab; $('#bExp span').innerHTML = I.exp; $('#bMenu span').innerHTML = I.menu; $('#undo span').innerHTML = I.undo; $('#lIcon').innerHTML = I.breath
@@ -51,13 +51,21 @@ function toTask(t) {
   toast(`${t.name}: ${t.text}`)
 }
 function tray() {
-  chores()
+  chores(); working()
   const L = TRAY[group] || [], a = about(), el = $('#tray'); el.hidden = !L.length && !a
   el.innerHTML = L.map(([k, n]) => { const off = group === 'sow' && !CROPS[k].sow.includes(sim.season), num = k === 'compost' ? Math.floor(sim.compost) : k === 'mulch' ? sim.straw : null; return `<button data-t="${k}" class="${off ? 'off' : ''}" aria-pressed="${k === (group === 'sow' ? crop : tool)}">${I[k]}<span>${n}</span>${off ? `<small>${CROPS[k].sow.map(s => SEASONS[s]).join('·')}</small>` : ''}${num === null ? '' : `<b>${num}</b>`}</button>` }).join('') + (a ? `<button id="note" aria-label="${a.nm} ${tool === 'sow' ? '재배 기술' : `연구 ${a.n}편`}">${I.note}<span>${tool === 'sow' ? '재배 기술' : `연구 ${a.n}편`}</span></button>` : '')
 }
+// 작업 중 표시: 무엇을 어디에 하는지와 끝내는 단추. 할 수 있는 칸은 밭 위에 보인다
+const HOWTO = { till: ['밭 만들기', '풀밭 칸'], channel: ['물길 만들기', '개울에서 이어지는 칸'], flower: ['꽃띠 만들기', '풀밭 칸'], clear: ['지우기', '없앨 칸'], compost: ['퇴비 주기', '밭 칸'], mulch: ['짚 덮기', '밭 칸'], drain: ['물떼기', '벼논 칸'], harvest: ['거두기', '다 자란 칸'] }
+function working() {
+  const on = group !== 'look' && !mode(); world.work = on ? [tool, crop] : null; world.dirty = 1; document.body.classList.toggle('working', on); $('#work').hidden = !on; if (!on) return
+  const [n, w] = tool === 'sow' ? [`${CROPS[crop].name} 심기`, '빈 밭 칸'] : HOWTO[tool], any = sim.t.some((_, k) => !sim.can(tool, k, crop)); $('#work p').innerHTML = `<b>${n}</b><span>${any ? `${w} 누르기·끌기` : '지금 가능한 칸 없음'}</span>`
+}
 // 심기를 고른 동안 빈 밭에 돌려짓기 표시를 띄운다
 const plan = () => { world.plan = group === 'sow' ? crop : null; world.dirty = 1; document.body.classList.toggle('sowing', group === 'sow') }
-function setGroup(g) { task = ''; group = g; if (g === 'sow') { tool = 'sow'; crop = last.sow; if (!CROPS[crop].sow.includes(sim.season)) crop = Object.keys(CROPS).find(k => CROPS[k].sow.includes(sim.season)) || crop } else tool = last[g] || g; press('#dock button', b => b.dataset.g === g); plan(); tray(); if (g !== 'look') card(-1); world.mark(-1) }
+function setGroup(g) { task = ''; group = g; if (g === 'sow') { tool = 'sow'; crop = last.sow; if (!CROPS[crop].sow.includes(sim.season)) crop = Object.keys(CROPS).find(k => CROPS[k].sow.includes(sim.season)) || crop } else tool = last[g] || g; press('#dock button', b => b.dataset.g === g); plan(); tray(); if (g !== 'look') card(-1); world.mark(-1); document.body.classList.toggle('looking', g === 'look'); if (g !== 'look' && !mode()) aside() }
+// 아래 단추가 캐릭터를 가리면 그만큼 화면을 올린다
+function aside() { const f = world.farm, y = world.at(f.x, f.z)[1], B = $('#bottom').getBoundingClientRect().top - 24; if (y > B && y < innerHeight + 200) pan(0, B - y) }
 function hud() {
   const s = sim.season; if (hud.s !== s) { hud.s = s; $('#sIcon').innerHTML = I['s' + s]; if (group === 'sow') setGroup('sow') } $('#sName').textContent = `${sim.year}년째 ${SEASONS[s]}`; $('#life').textContent = Math.round(sim.life); $('#cN').textContent = `${sim.found.length}/5`; tray(); if (pickK >= 0) card(pickK)
 }
@@ -106,10 +114,11 @@ dlg.addEventListener('close', () => { if (held !== null) { setSpeed(held); held 
 const tabs = v => `<div class="seg" role="group" aria-label="도감 종류">${[['codex', '생물 도감'], ['log', '재배 일지']].map(([k, n]) => `<button data-tab="${k}" aria-pressed="${k === v}">${n}</button>`).join('')}</div>`, tabbed = () => { $('#dBody').onclick = e => { const t = e.target.dataset?.tab; if (t) { play('click'); t === 'log' ? diary.open() : codex() } } }
 const codex = () => { open(`<h2>흙 생물 도감</h2>${tabs('codex')}<ul class="cx">${CODEX.map(c => { const y = sim.found.includes(c.id); return `<li class="${y ? '' : 'no'}">${PIC[c.id]}<div><b>${y ? c.name : '미발견'}</b>${pts(y ? c.text : [['조건', c.hint]], 'tiny')}</div></li>` }).join('')}</ul><div class="store">${Object.entries(sim.basket).map(([k, n]) => `<span><b>${n}</b>${CROPS[k].name}</span>`).join('')}<span><b>${sim.green}</b>풋거름</span></div>`); tabbed() }
 const HELP = [
-  ['농사', [['계절 할 일', '왼쪽 위 계절 표시를 눌러 확인'], ['살피기', '밭을 눌러 흙 속 상태 확인'], ['땅', '농로 안쪽 풀밭을 밭으로 전환, 물길은 개울이나 다른 물길에 연결'], ['심기', '봄·여름 벼·콩·고추<br>봄 감자<br>봄~가을 배추<br>가을 마늘<br>가을·겨울 호밀'], ['돌려짓기', '초록 잎은 적합한 자리, 붉은 가위표는 병 위험 자리'], ['돌보기', '퇴비로 양분·유기물 공급, 짚으로 수분 유지'], ['거두기', '다 자란 작물 수확, 호밀은 베어 풋거름으로 활용'], ['되돌리기', '방금 한 손질부터 차례로 20번까지 취소']]],
-  ['화면 조작', [['한 손가락', '밭 구역 밖을 끌어 회전, 살피기에서는 어디서나'], ['두 손가락', '이동, 확대·축소'], ['마우스', '오른쪽 버튼으로 회전, 휠로 확대·축소']]],
+  ['농사', [['계절 할 일', '왼쪽 위 계절 표시를 눌러 확인'], ['이동', '빈 땅을 눌러 걷기, 밭을 눌러 흙 속 상태 확인'], ['작업', '만들기·심기·돌보기·거두기에서 흰 칸을 누르거나 끌기<br>끝나면 완료 단추로 이동 복귀'], ['만들기', '농로 안쪽 풀밭을 밭으로 전환, 물길은 개울이나 다른 물길에 연결'], ['심기', '봄·여름 벼·콩·고추<br>봄 감자<br>봄~가을 배추<br>가을 마늘<br>가을·겨울 호밀'], ['돌려짓기', '초록 잎은 적합한 자리, 붉은 가위표는 병 위험 자리'], ['돌보기', '퇴비로 양분·유기물 공급, 짚으로 수분 유지'], ['거두기', '다 자란 작물 수확, 호밀은 베어 풋거름으로 활용'], ['되돌리기', '방금 한 손질부터 차례로 20번까지 취소']]],
+  ['화면 조작', [['걷기', '방향키·WASD, 휴대폰은 조이스틱<br>이동에서 땅을 누르면 그곳까지 이동'], ['한 손가락', '밭 구역 밖을 끌어 회전, 이동에서는 어디서나'], ['두 손가락', '이동, 확대·축소'], ['마우스', '오른쪽 버튼으로 회전, 휠로 확대·축소']]],
   ['학습', [['재배 일지', '계절마다 심은 것과 거둔 것, 흙 변화'], ['재배 기술', '작물별 재배력, 심는 간격, 병해충 방제'], ['병해충 진단', '증상으로 이름과 방제 방법 선택'], ['거름 계산', '연구 창에서 퇴비·풋거름의 양분을 시비량과 비교'], ['연구 시험', '결과 예상 후 시험 밭에서 확인'], ['시험 설계', '배치와 반복 수를 정해 모의시험 진행'], ['자리 변경', '시험구 두 곳을 차례로 선택']]],
-  ['수치 기준', [['수확 지수', '연구 수치 적용, 여러 효과는 곱으로 계산'], ['흙·생육 속도', '게임 설정값']]]]
+  ['수치 기준', [['수확 지수', '연구 수치 적용, 여러 효과는 곱으로 계산'], ['흙·생육 속도', '게임 설정값']]],
+  ['그림 출처', [['이삭이·새싹이', '농촌진흥청 캐릭터(rda.go.kr), 공공누리 제4유형<br>출처표시, 상업적 이용금지, 변경금지']]]]
 const help = () => open(`<h2>게임 방법</h2>${HELP.map(([t, L]) => `<h3>${t}</h3>${pts(L)}`).join('')}`)
 // 사진: 받은 그림을 파일로 내려받는다
 async function photo() { try { const b = await world.photo(); if (!b) throw 0; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `흙숨농장_${sim.year}년째_${SEASONS[sim.season]}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 8000); toast('사진 저장 완료') } catch { toast('사진 저장 불가: 다른 브라우저 필요') } }
@@ -131,8 +140,9 @@ function undo() {
 // 거둔 뒤: 어떤 연구 때문에 이만큼인지 보여 준다
 let harvT; function harvest(H) {
   const el = $('#harv'), by = {}; for (const h of H) (by[h.crop] ??= []).push(h); const [c, A] = Object.entries(by).sort((a, b) => b[1].length - a[1].length)[0], avg = Math.round(A.reduce((a, h) => a + h.E.index, 0) / A.length), m = new Map(); for (const h of A) { for (const e of h.E.out) m.set(e.id + e.m, [e.name, (e.m > 1 ? '+' : '') + Math.round((e.m - 1) * 100) + '%', e.id]); for (const e of h.E.notes) m.set(e.name, [e.name, '', e.id]) }
-  el.innerHTML = `<button class="x" aria-label="닫기">${I.x}</button><h2>${CROPS[c].name} ${A.length}칸 · 수확 지수 ${avg}</h2><p><b>기준</b> 거름 없이 이어 지은 밭 = 100</p><ul>${m.size ? [...m.values()].map(([n, v, id]) => `<li><button data-id="${id}"><span>${n}</span><b>${v}</b><em>연구</em></button></li>`).join('') : '<li class="none">적용된 증수 농법 없음</li>'}</ul>`
-  el.hidden = false; el.onclick = e => { if (e.target.closest('.x')) el.hidden = true; const b = e.target.closest('[data-id]'); if (b) lab.read(b.dataset.id) }; clearTimeout(harvT); harvT = setTimeout(() => { el.hidden = true }, 14000)
+  el.innerHTML = `<button class="x" aria-label="닫기">${I.x}</button><h2>${CROPS[c].name} ${A.length}칸 · 수확 지수 ${avg}</h2><button class="open">자세히</button><p><b>기준</b> 거름 없이 이어 지은 밭 = 100</p><ul>${m.size ? [...m.values()].map(([n, v, id]) => `<li><button data-id="${id}"><span>${n}</span><b>${v}</b><em>연구</em></button></li>`).join('') : '<li class="none">적용된 증수 농법 없음</li>'}</ul>`
+  // 폰에서는 밭을 가리지 않게 한 줄로 접어 둔다
+  el.classList.toggle('mini', innerWidth <= 760); el.hidden = false; el.onclick = e => { if (e.target.closest('.x')) el.hidden = true; if (e.target.closest('.open')) { el.classList.remove('mini'); clearTimeout(harvT) } const b = e.target.closest('[data-id]'); if (b) lab.read(b.dataset.id) }; clearTimeout(harvT); harvT = setTimeout(() => { el.hidden = true }, 14000)
 }
 function apply(k) {
   if (k < 0 || !stroke || stroke.seen.has(k)) return; stroke.seen.add(k); const M = mode(); if (M) return M.apply(k); const t0 = sim.t[k], step = stroke.step ??= { L: [], name: tool === 'sow' ? `${CROPS[crop].name} 심기` : WORK[tool] }, r = act(sim, step, tool, k, crop); if (!r.ok) { if (r.why && !stroke.n && !stroke.said) { stroke.said = 1; toast(r.why) } return }
@@ -144,29 +154,38 @@ const save = () => { if (mode()) return; if (!ls.set(KEY, sim.save()) && !saveBa
 /* ---------- 입력 ---------- */
 const cv = $('#gl'), P = new Map(); let gest = null
 const turn = (dx, dy) => { world.view.yaw -= dx * 0.006; world.view.pitch += dy * 0.004 }, pan = (dx, dy) => { const V = world.view, s = V.dist * world.fit * 0.00115 * (700 / innerHeight), c = Math.cos(V.yaw), n = Math.sin(V.yaw), b = dy / Math.max(0.45, Math.sin(V.pitch)); V.x -= (dx * c + b * n) * s; V.z -= (-dx * n + b * c) * s }
-const startTool = p => { p.mode = 'paint'; stroke = { seen: new Set(), n: 0 }; const h = world.pick(p.sx, p.sy); if (h) apply(h.k) }
+const startTool = p => { p.mode = 'paint'; stroke = { seen: new Set(), n: 0 }; const h = world.pick(p.sx, p.sy); if (h) { spot(h.k); apply(h.k) } }
+// 가리킨 칸: 되면 흰 테두리, 안 되면 붉은 가위표
+const spot = k => mode() ? world.mark(MASK[k] === 1 ? k : -1) : world.mark(k, !sim.can(tool, k, crop))
 cv.addEventListener('pointerdown', e => {
   wake(); try { cv.setPointerCapture(e.pointerId) } catch { } const p = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, mv: 0, mode: 'tap' }; P.set(e.pointerId, p)
   if (P.size === 2) { for (const q of P.values()) { clearTimeout(q.tm); q.mode = 'two' } stroke = null; world.mark(pickK); const [a, b] = [...P.values()]; gest = { d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return }
   if (P.size > 2) return; if (e.button === 2) { p.mode = 'turn'; return } if (e.button === 1 || e.shiftKey) { p.mode = 'pan'; return }
-  if (tool === 'look' && !mode()) return; const h = world.pick(p.x, p.y); if (!h || h.k < 0) { p.mode = 'turn'; return } if (e.pointerType === 'touch') { p.mode = 'wait'; p.tm = setTimeout(() => { if (p.mode === 'wait') startTool(p) }, 110) } else startTool(p)
+  if (tool === 'look' && !mode()) return; const h = world.pick(p.x, p.y); if (!h || h.k < 0) { p.mode = 'turn'; return } if (!mode()) spot(h.k); if (e.pointerType === 'touch') { p.mode = 'wait'; p.tm = setTimeout(() => { if (p.mode === 'wait') startTool(p) }, 110) } else startTool(p)
 })
 cv.addEventListener('pointermove', e => {
-  const p = P.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse' && (tool !== 'look' || mode())) { const h = world.pick(e.clientX, e.clientY); world.mark(h && MASK[h.k] === 1 ? h.k : -1) } return }
+  const p = P.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse' && (tool !== 'look' || mode())) { const h = world.pick(e.clientX, e.clientY); h ? spot(h.k) : world.mark(-1) } return }
   const dx = e.clientX - p.x, dy = e.clientY - p.y, ox = p.x, oy = p.y; p.x = e.clientX; p.y = e.clientY; p.mv += Math.abs(dx) + Math.abs(dy)
-  if (p.mode === 'two' && gest && P.size === 2) { const [a, b] = [...P.values()], d = Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), an = Math.atan2(b.y - a.y, b.x - a.x), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, da = Math.atan2(Math.sin(an - gest.a), Math.cos(an - gest.a)); world.view.dist *= gest.d / d; world.view.yaw += da; pan(x - gest.x, y - gest.y); gest = { d, a: an, x, y }; return }
+  if (p.mode === 'two' && gest && P.size === 2) { const [a, b] = [...P.values()], d = Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), an = Math.atan2(b.y - a.y, b.x - a.x), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, da = Math.atan2(Math.sin(an - gest.a), Math.cos(an - gest.a)); world.view.dist *= gest.d / d; world.view.yaw += da; pan(x - gest.x, y - gest.y); gest = { d, a: an, x, y }; world.farm.follow = 0; return }
   if (p.mode === 'tap' && p.mv > 8) p.mode = 'turn'; if (p.mode === 'wait' && p.mv > 10) { clearTimeout(p.tm); startTool(p) }
-  if (p.mode === 'turn') turn(dx, dy); else if (p.mode === 'pan') pan(dx, dy); else if (p.mode === 'paint' && stroke) { const n = Math.ceil(Math.hypot(dx, dy) / 8); for (let i = 1; i <= n; i++) { const h = world.pick(ox + dx * i / n, oy + dy * i / n); if (h) { apply(h.k); if (i === n) world.mark(MASK[h.k] === 1 ? h.k : -1) } } }
+  if (p.mode === 'turn') turn(dx, dy); else if (p.mode === 'pan') pan(dx, dy); else if (p.mode === 'paint' && stroke) { const n = Math.ceil(Math.hypot(dx, dy) / 8); for (let i = 1; i <= n; i++) { const h = world.pick(ox + dx * i / n, oy + dy * i / n); if (h) { if (i === n) { const no = !mode() && !stroke.seen.has(h.k) && sim.can(tool, h.k, crop); world.mark(MASK[h.k] === 1 ? h.k : -1, !no) } apply(h.k) } } }
 })
-const up = e => { const p = P.get(e.pointerId); P.delete(e.pointerId); if (!p) return; if (P.size < 2) gest = null; clearTimeout(p.tm); if (e.type === 'pointercancel') { stroke = null; return } if (p.mode === 'wait') startTool(p); if (p.mode === 'tap') { const h = world.pick(p.x, p.y); if (h && sim.t[h.k]?.k === 'bed') { card(h.k); world.walkTo(h.k); play('click') } else card(-1) } if (p.mode === 'paint' || p.mode === 'wait') { if (stroke && stroke.h) harvest(stroke.h); if (tool === 'channel' && !mode() && stroke && stroke.n && [...stroke.seen].every(k => !sim.t[k]?.wet)) toast('물 없음: 개울까지 물길 연결 필요'); stroke = null; if (e.pointerType !== 'mouse') world.mark(-1) } }
+const up = e => { const p = P.get(e.pointerId); P.delete(e.pointerId); if (!p) return; if (P.size < 2) gest = null; clearTimeout(p.tm); if (e.type === 'pointercancel') { stroke = null; return } if (p.mode === 'wait') startTool(p); if (p.mode === 'tap') { const h = world.pick(p.x, p.y); if (h && sim.t[h.k]?.k === 'bed') { card(h.k); world.walkTo(h.k); play('click') } else { card(-1); if (h && !mode()) { const q = world.goTo(h.x, h.z); play('click'); if (!q || Math.hypot(q[0] - h.x, q[1] - h.z) > 0.9) toast('갈 수 없는 곳: 가까운 자리까지 이동') } } } if (p.mode === 'paint' || p.mode === 'wait') { if (stroke && stroke.h) harvest(stroke.h); if (stroke && !mode() && !stroke.n && !stroke.said) { const h = world.pick(p.x, p.y); if (h) toast(sim.can(tool, h.k, crop)) } if (tool === 'channel' && !mode() && stroke && stroke.n && [...stroke.seen].every(k => !sim.t[k]?.wet)) toast('물 없음: 개울까지 물길 연결 필요'); stroke = null; if (e.pointerType !== 'mouse') world.mark(-1) } }
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('contextmenu', e => e.preventDefault())
 cv.addEventListener('wheel', e => { e.preventDefault(); world.view.dist *= Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -160, 160) * 0.0012) }, { passive: false })
 $('#dock').onclick = e => { const b = e.target.closest('button'); if (b) { wake(); play('click'); setGroup(b.dataset.g) } }
 $('#tray').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.t; play('click'); if (!k) return tool === 'sow' ? book.open(crop, 'cal') : lab.about(tool, crop, about().nm); if (group === 'sow') { crop = k; last.sow = k; plan() } else { tool = k; last[group] = k } tray() }
 $('#ramp').onclick = e => { const b = e.target.closest('button'); if (b) soilView(b.dataset.r) }
 document.querySelectorAll('[data-sp]').forEach(b => { b.onclick = () => setSpeed(+b.dataset.sp) })
-$('#undo').onclick = undo; $('#bSoil').onclick = () => soilView(world.soil ? null : soilKey); $('#bCodex').onclick = codex; $('#bSeason').onclick = () => todo.open(); $('#bLab').onclick = () => lab.list(); $('#bExp').onclick = () => exp.home(); $('#bMenu').onclick = menu
-addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ' && !dlg.open && !document.body.classList.contains('titled')) { e.preventDefault(); return undo() } if (dlg.open || mode() || document.body.classList.contains('titled') || e.ctrlKey || e.metaKey) return; const n = +e.key; if (n >= 1 && n <= 5) setGroup(GROUPS[n - 1][0]); else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); setSpeed(speed ? 0 : 1) } else if (e.key === 'Escape') { card(-1); setGroup('look') } else { const m = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key]; if (m) pan(...m) } })
+$('#undo').onclick = undo; $('#work button').onclick = () => { play('click'); setGroup('look') }; $('#bSoil').onclick = () => soilView(world.soil ? null : soilKey); $('#bCodex').onclick = codex; $('#bSeason').onclick = () => todo.open(); $('#bLab').onclick = () => lab.list(); $('#bExp').onclick = () => exp.home(); $('#bMenu').onclick = menu
+// 걷기: 방향키·WASD와 휴대폰 조이스틱
+const KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] }, downs = new Set(), stick = $('#stick'); let push = [0, 0]
+const drive = () => { if (dlg.open || mode() || document.body.classList.contains('titled')) { downs.clear(); push = [0, 0] } let [a, b] = push; for (const k of downs) { a += KEYS[k][0]; b += KEYS[k][1] } const n = Math.max(1, Math.hypot(a, b)); world.steer(a / n, b / n) }
+const nub = (a, b) => { push = [a, b]; stick.firstElementChild.style.translate = `${a * 30}px ${b * 30}px` }
+const tilt = e => { const r = stick.getBoundingClientRect(), a = (e.clientX - r.x - r.width / 2) / 38, b = (e.clientY - r.y - r.height / 2) / 38, n = Math.hypot(a, b); n < 0.18 ? nub(0, 0) : nub(a / Math.max(1, n), b / Math.max(1, n)) }
+stick.addEventListener('pointerdown', e => { wake(); stick.setPointerCapture(e.pointerId); stick.dataset.on = 1; card(-1); tilt(e) }); stick.addEventListener('pointermove', e => { if (stick.dataset.on) tilt(e) }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(k, () => { delete stick.dataset.on; nub(0, 0) })
+addEventListener('keyup', e => downs.delete(e.code)); addEventListener('blur', () => { downs.clear(); nub(0, 0) })
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ' && !dlg.open && !document.body.classList.contains('titled')) { e.preventDefault(); return undo() } if (dlg.open || mode() || document.body.classList.contains('titled') || e.ctrlKey || e.metaKey) return; const n = +e.key; if (n >= 1 && n <= 5) setGroup(GROUPS[n - 1][0]); else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); setSpeed(speed ? 0 : 1) } else if (e.key === 'Escape') { card(-1); setGroup('look') } else if (KEYS[e.code]) { e.preventDefault(); downs.add(e.code) } })
 addEventListener('resize', () => world && world.resize()); addEventListener('pagehide', () => sim && !document.body.classList.contains('titled') && save())
 
 /* ---------- 흐름 ---------- */
@@ -178,14 +197,16 @@ function loop(now) {
   if (document.body.classList.contains('titled')) world.view.yaw += dt * 0.05
   else if (mode()) mode().frame(Math.min(raw, 0.5)); else if (speed) { clock += Math.min(raw, 0.5) * speed; let ch = 0; while (clock >= DAY) { clock -= DAY; sim.tick(); ch = 1 } if (ch) { events(); hud(); world.dirty = 1; save() } }
   if (!mode() && now - gT > 250) { gT = now; guide.tick() }
-  $('#sBar').style.width = ((sim.day % DAYS + clock / DAY) / DAYS * 100).toFixed(1) + '%'; world.frame(dt)
+  $('#sBar').style.width = ((sim.day % DAYS + clock / DAY) / DAYS * 100).toFixed(1) + '%'; drive(); world.frame(dt)
   if (raw < 0.5) { slow += raw; if (++cnt === 60) { fps = Math.round(cnt / slow); if (slow / cnt > 0.03 && qual === 'auto' && world.level) world.quality(world.level - 1); else if (slow / cnt > 0.03 && world.ratio > 0.8) { world.ratio = Math.max(0.8, world.ratio * 0.8); world.r.setPixelRatio(world.ratio); world.resize() } slow = cnt = 0 } }
 }
 try {
   let old = null; const raw = ls.get(KEY); if (raw) try { old = Sim.load(raw) } catch { old = null }
   sim = old || new Sim(1 + Math.random() * 1e6 | 0).start(); sim.life = sim.beds().reduce((a, t) => a + t.bio, 0) / Math.max(1, sim.beds().length); setSound(sound); world = new World(cv, sim); world.light = ls.get('heuksum-light') || 'auto'; setQual(); setSpeed(1)
-  const home = () => Object.assign(world.view, { yaw: 0.42, pitch: 0.74, dist: innerWidth < innerHeight ? 22 : 31, y: 0.9, x: 0, z: 0.6 })
+  const home = () => Object.assign(world.view, { yaw: 0.42, pitch: 0.74, dist: innerWidth < innerHeight ? 17 : 25, y: 0.9, x: 0, z: 0.6 })
   const tools = { $, I, ls, open, close: () => dlg.open && dlg.close(), toast, world, play, begin, sim: () => sim, home: () => { home(); lab.inside = exp.inside = 0; held = null; setSpeed(back) }, setSpeed: v => { if (!mode() || !mode().inside) { back = held ?? speed; if (mode()) mode().inside = 1 } held = null; setSpeed(v) }, book: () => book.open(), feed: () => feed.open(), read: id => lab.read(id), cure: s => { sim.cure(s); save(); hud() }, burst: (k, key) => { const x = cx(k % G), z = cx(Math.floor(k / G)); world.burst(x, height(x, z) + 0.25, z, FX[key], 12, 2.2) }, exp: () => exp.home() }; lab = makeLab(tools); exp = makeExp(tools); book = makeBook(tools); feed = makeFeed(tools); diary = makeLog({ ...tools, tabs, tabbed }); todo = makeTodo({ ...tools, go: toTask }); move = makeMove({ ...tools, load: s => { begin(Sim.load(s)); save() } }); guide = makeGuide({ $, sim: () => sim, group: () => group, tool: () => tool, crop: () => crop, speed: () => speed || held || 0, carding: () => pickK >= 0, opened: () => dlg.open && /시험 설계|연구 시험/.test($('#dBody h2')?.textContent || ''), step: () => play('found'), ended: ok => { ls.set('heuksum-guide', '1'); if (ok) toast('안내 완료') } }); hud(); setGroup('look')
+  // 농촌진흥청 캐릭터 그림: 공개 저장소에는 파일이 없으므로 받아졌을 때만 보인다
+  const isak = $('#isak img'); isak.onload = () => { $('#isak').hidden = false; document.body.classList.add('isak') }; isak.src = 'img/isak-farm.webp'
   $('#go').innerHTML = `<button class="btn main">${old ? '이어하기' : '시작하기'}</button>`; $('#go .btn').onclick = () => { wake(); play('season'); document.body.classList.remove('titled'); home(); if (!old && !ls.get('heuksum-guide')) guide.start() }
   globalThis.heuksum = { lab, exp, book, get sim() { return sim }, world, setSpeed, events, hud }
   requestAnimationFrame(n => { t0 = n; loop(n); setTimeout(() => $('#load').classList.add('off'), 250) })

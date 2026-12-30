@@ -18,7 +18,7 @@ export function makeGuide(X) {
   G.tick = () => {
     if (!G.on) return; while (G.i < STEPS.length && STEPS[G.i].ok(X, G.m)) { G.i++; X.step() } if (G.i >= STEPS.length) return G.stop(1)
     const S = STEPS[G.i], t = S.wait?.(X) || S.t; light(S.on(X)); const key = G.i + t; if (G.s === key) return; G.s = key
-    el.innerHTML = `<span>${G.i + 1}/${STEPS.length}</span><p>${kv(t)}</p><button>안내 종료</button>`; el.querySelector('button').onclick = () => G.stop(0)
+    el.innerHTML = `${document.body.classList.contains('isak') ? '<img src="img/isak-hello.webp" alt="인사하는 이삭이">' : ''}<span>${G.i + 1}/${STEPS.length}</span><p>${kv(t)}</p><button>안내 종료</button>`; el.querySelector('button').onclick = () => G.stop(0)
   }
   return G
 }

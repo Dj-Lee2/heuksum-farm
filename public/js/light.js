@@ -1,6 +1,7 @@
 // 때마다 달라지는 빛: 아침 0 · 한낮 1 · 해질녘 2 · 달밤 3
 import * as T from '../vendor/three.min.js'
 import { C, U } from './models.js'
+import { toon } from './toon.js'
 import { clamp, lerp, smooth, height, hash, STREAM } from './land.js'
 // at 해(달) 자리, c 빛깔, s 세기, h 하늘빛 세기, 하늘 위(top)·아래(hor)·둘레빛(amb)과 섞는 정도, water 물 밝기, n 밤
 const TOD = [
@@ -32,7 +33,7 @@ export function light(w, P, dt) {
 
 // 마당 등불: 해가 지면 켜진다
 export function lantern(w, x, z) {
-  const y = height(x, z), post = new T.Mesh(new T.CylinderGeometry(0.04, 0.05, 1.25, 6), new T.MeshLambertMaterial({ color: '#7a5636' })); post.position.set(x, y + 0.6, z); post.castShadow = true
+  const y = height(x, z), post = new T.Mesh(new T.CylinderGeometry(0.04, 0.05, 1.25, 6), toon({ color: '#7a5636' })); post.position.set(x, y + 0.6, z); post.castShadow = true
   w.lamp = new T.Mesh(new T.SphereGeometry(0.17, 14, 10), new T.MeshBasicMaterial({ fog: false })); w.lamp.scale.y = 1.2; w.lamp.position.set(x, y + 1.36, z)
   w.halo = new T.Mesh(new T.CircleGeometry(3.1, 32), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { k: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float k;void main(){float d=1.-smoothstep(0.,.5,length(u));gl_FragColor=vec4(vec3(1.,.66,.28)*d*d*k*.55,1.);}' }))
   w.halo.geometry.rotateX(-Math.PI / 2); w.halo.position.set(x, y + 0.16, z); w.halo.renderOrder = 3; w.s.add(post, w.lamp, w.halo)

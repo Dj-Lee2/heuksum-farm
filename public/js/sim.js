@@ -73,6 +73,21 @@ export class Sim {
     this.level.fill(0)
     for (let k = 0; k < G * G; k++) if (MASK[k] === 2 || (T[k] && T[k].wet)) { const i = k % G, j = (k - i) / G; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const d = Math.max(Math.abs(a), Math.abs(b)); if (i + a < 0 || j + b < 0 || i + a >= G || j + b >= G) continue; const m = idx(i + a, j + b), v = d <= 1 ? 3 : d === 2 ? 2 : 1; if (v > this.level[m]) this.level[m] = v } }
   }
+  // 이 칸에 손질할 수 있는지: act와 같은 규칙으로 보기만 한다. 되면 '', 안 되면 까닭
+  can(tool, k, crop) {
+    if (k < 0 || MASK[k] !== 1) return MASK[k] === 2 ? '작업 위치: 개울 밖' : '작업 위치: 농로 안쪽'
+    const t = this.t[k], bed = t && t.k === 'bed', c = bed && t.crop, name = t && { bed: '밭', channel: '물길', flower: '꽃띠' }[t.k]
+    if (tool === 'till' || tool === 'flower') return t ? `이미 있는 자리: ${name}` : ''
+    if (tool === 'channel') return c ? '재배 중인 밭: 물길 설치 불가' : t && !bed ? `이미 있는 자리: ${name}` : ''
+    if (tool === 'clear') return t ? '' : '지울 것 없음: 풀밭'
+    if (!bed) return '작업 위치: 밭'
+    if (tool === 'sow') return c ? `재배 중인 밭: ${CROPS[c.s].name}` : CROPS[crop].sow.includes(this.season) ? '' : `${CROPS[crop].name} 심는 시기: ${CROPS[crop].sow.map(s => SEASONS[s]).join('·')}`
+    if (tool === 'compost') return this.compost < 1 ? '퇴비 부족: 보유량 없음' : ''
+    if (tool === 'mulch') return t.mulch > 0.6 ? '짚 덮은 밭: 추가 불필요' : this.straw < 1 ? '볏짚 부족: 벼 수확으로 확보' : ''
+    if (tool === 'drain') return !c || c.s !== 'rice' ? '물떼기 위치: 벼를 심은 논' : c.dry ? '물떼기 완료: 벼논' : c.g < 0.2 || c.g > 0.85 ? '물떼기 시기: 뿌리내림 이후, 익기 전' : ''
+    if (tool === 'harvest') return !c ? '거둘 것 없음: 빈 밭' : c.s === 'rye' ? c.g < 0.4 ? '호밀 베기: 생육 40% 이후' : '' : c.g < 1 ? `${CROPS[c.s].name} 수확: 생육 100% 도달 후` : ''
+    return '작업 없음'
+  }
   // 손질 하나. 되면 {ok:true}, 안 되면 {why}
   act(tool, k, crop) {
     if (k < 0 || MASK[k] !== 1) return { why: '' }
